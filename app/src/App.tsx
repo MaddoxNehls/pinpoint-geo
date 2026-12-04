@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
 import { Brief } from './components/Brief'
 import { ExportDialog } from './components/ExportDialog'
-import { Results } from './components/Results'
+import { CopyLink, Results } from './components/Results'
 import { useMarketTiles, useReference } from './hooks/useData'
 import { useTheme } from './hooks/useTheme'
 import { AUDIENCES } from './lib/audiences'
@@ -139,7 +139,6 @@ export default function App() {
           onRestore={() => update({ skips: [] })}
           error={error}
           onRetry={tiles.retry}
-          onExport={() => setExporting(true)}
         />
 
         <footer className="colophon">
@@ -165,6 +164,16 @@ export default function App() {
             </p>
           )}
         </footer>
+
+        {/* A direct child of the panel so it stays pinned to the bottom wherever the panel is scrolled. */}
+        {!error && plan && plan.pins.length > 0 && (
+          <div className="export-bar">
+            <button type="button" className="button primary" onClick={() => setExporting(true)}>
+              Export this plan
+            </button>
+            <CopyLink />
+          </div>
+        )}
       </aside>
 
       <Suspense fallback={<div className="map-wrap" />}>

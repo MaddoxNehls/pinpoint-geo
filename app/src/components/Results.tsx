@@ -27,7 +27,6 @@ interface Props {
   onRestore: () => void
   error: string | null
   onRetry: () => void
-  onExport: () => void
 }
 
 export function Results(props: Props) {
@@ -173,12 +172,6 @@ export function Results(props: Props) {
         )}
       </div>
 
-      <div className="export-bar">
-        <button type="button" className="button primary" onClick={props.onExport}>
-          Export this plan
-        </button>
-        <CopyLink />
-      </div>
     </section>
   )
 }
@@ -330,7 +323,7 @@ function PinDetail({ index, pin, market, plan, reference, onSkip }: Omit<PinRowP
   )
 }
 
-function CopyLink() {
+export function CopyLink() {
   const [copied, setCopied] = useState(false)
   return (
     <button

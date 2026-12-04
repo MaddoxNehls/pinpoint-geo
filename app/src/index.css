@@ -244,9 +244,10 @@ a {
   text-decoration-color: currentColor;
 }
 
+/* The phrase being edited: a deeper marker and an underline, never an inverted block. */
 .token[aria-expanded='true'] {
-  background: var(--ink);
-  color: var(--mark);
+  background: #ffcd1a;
+  text-decoration-color: currentColor;
 }
 
 :root[data-theme='dark'] .token[aria-expanded='true'] {
@@ -833,8 +834,9 @@ input[type='range'] {
   bottom: 0;
   display: flex;
   gap: 8px;
-  margin: auto -28px 0;
-  padding: 12px 28px 14px;
+  margin-top: auto;
+  padding-block: 12px 14px;
+  border-radius: 0 0 14px 14px;
   border-top: 1px solid var(--line);
   background: var(--surface);
 }
@@ -1163,8 +1165,7 @@ dialog.export::backdrop {
   }
 
   .export-bar {
-    margin-inline: -18px;
-    padding-inline: 18px;
+    border-radius: 0;
   }
 
   .sentence {

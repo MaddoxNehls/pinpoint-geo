@@ -98,10 +98,10 @@ export function Brief({ settings, reference, onChange }: Props) {
   )
 }
 
+/** Kept short: the full list of venue types and brands is in the editor right below the sentence. */
 function customLabel({ categories, brands }: Settings): string {
   if (categories.length === 0 && brands.length > 0 && brands.length <= 2) return `${brands.join(' and ')} shoppers`
-  const parts = [categories.length && `${categories.length} venue ${categories.length === 1 ? 'type' : 'types'}`, brands.length && `${brands.length} ${brands.length === 1 ? 'brand' : 'brands'}`]
-  return `a custom audience (${parts.filter(Boolean).join(', ')})`
+  return 'a custom audience'
 }
 
 function Choices<T extends number>({ label, hint, options, value, onPick }: { label: string; hint: string; options: { value: T; label: string }[]; value: T; onPick: (v: T) => void }) {
