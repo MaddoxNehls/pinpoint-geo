@@ -25,6 +25,8 @@ export interface Tile {
   x: Uint16Array
   y: Uint16Array
   zipIdx: Uint16Array
+  /** Brand id per point; 0 when the place has no listed brand. */
+  brand: Uint16Array
 }
 
 export interface Manifest {
@@ -34,13 +36,14 @@ export interface Manifest {
   places: number
   categories: number
   cities: number
+  brands: number
   tiles: string[]
 }
 
 export function decodeTile(buf: ArrayBuffer, key: string): Tile {
   const view = new DataView(buf)
   const magic = String.fromCharCode(view.getUint8(0), view.getUint8(1), view.getUint8(2), view.getUint8(3))
-  if (magic !== 'PPT1') throw new Error(`Tile ${key} is not in the expected format`)
+  if (magic !== 'PPT2') throw new Error(`Tile ${key} is not in the expected format`)
   const n = view.getUint32(4, true)
   const k = view.getUint32(8, true)
   const nz = view.getUint32(12, true)
@@ -68,9 +71,11 @@ export function decodeTile(buf: ArrayBuffer, key: string): Tile {
   const y = new Uint16Array(buf, offset, n)
   offset += n * 2
   const zipIdx = new Uint16Array(buf, offset, n)
+  offset += n * 2
+  const brand = new Uint16Array(buf, offset, n)
 
   const [tx, ty] = key.split('_').map(Number)
-  return { key, tx, ty, n, runs, zips, x, y, zipIdx }
+  return { key, tx, ty, n, runs, zips, x, y, zipIdx, brand }
 }
 
 async function inflate(data: Blob, format: 'gzip' | 'deflate-raw'): Promise<ArrayBuffer> {

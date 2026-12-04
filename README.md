@@ -10,7 +10,7 @@ Live: **https://maddoxnehls.github.io/pinpoint-geo/**
 
 A media buyer launching a campaign for a pet brand in Denver has to decide *where* in Denver. Today that's a guess: target the whole metro and waste most of the budget, or pick ZIP codes from memory. The buyer knows who the audience is; what they lack is a map of where that audience spends its time.
 
-Overture's places data is that map. It has 2,000+ categories of place, so "dog owners" can be written down as *vets, groomers, pet stores, dog parks, trainers and boarders*, and those venues can be located in any US market. Pinpoint does that, then solves the planning problem on top: where do I put a limited number of pins to capture the most of them?
+Overture's places data is that map. It has 2,000+ categories of place, so "dog owners" can be written down as *vets, groomers, pet stores, dog parks, trainers and boarders*, and those venues can be located in any US market. It also names the brand behind 1.5M US places, which covers the other thing buyers use radius targeting for: conquesting around a competitor's stores. Pinpoint does that, then solves the planning problem on top: where do I put a limited number of pins to capture the most of them?
 
 I chose it because Valid buys media for brands whose customers show up in the physical world, and location targeting is a setting every campaign has and almost nobody has data for. It's a tool someone at Valid could use on a Monday.
 
@@ -21,6 +21,7 @@ The controls are one sentence. Click any underlined phrase to change it:
 > Reach **dog and pet owners** within **20 miles** of **Denver, CO** using up to **12 pins** of **2 mi radius**, placed where **they over-index**.
 
 - **Audience**: start from one of 12 presets, then add or remove venue types by searching Overture's taxonomy.
+- **Brands**: the same search finds 4,400 chains. Type "Petco" to plan around a competitor's locations, alone or mixed with venue types.
 - **Market**: any of 9,000 US cities and towns, with a 5 to 50 mile radius.
 - **Result**: a ranked list of pins on the map, and the same plan as ZIP codes. Click a pin to see what's in it, including real venue names.
 - **Export**: Google Ads Editor CSV, Meta Marketing API targeting JSON, a ZIP list for Meta, Google and TikTok, plus plain CSV and GeoJSON.
@@ -54,9 +55,10 @@ browser                        load 1–4 tiles, plan in ~20 ms, draw with MapLi
 | places | `confidence`, `operating_status` | dropping places that probably don't exist (confidence < 0.6) or have closed |
 | places | `addresses[0].postcode` | the ZIP plan, with no boundary files |
 | places | `names.primary` | showing what's inside a pin |
+| places | `brand.names.primary` | planning around a chain's locations (brands with 25+ US locations) |
 | divisions | `names.primary`, `region`, `population`, position | the city search |
 
-**No backend.** A free-tier server would cold-start for 30+ seconds the first time a reviewer opens the link, and this workload doesn't need one. The pipeline writes a custom binary tile per zoom-8 cell: 6 bytes per place before gzip, about 4.6 after, 68 MB for the country. The browser reads tiles straight into typed arrays. A 50-mile market around New York is 825,000 places and replans in about 60 ms on the main thread.
+**No backend.** A free-tier server would cold-start for 30+ seconds the first time a reviewer opens the link, and this workload doesn't need one. The pipeline writes a custom binary tile per zoom-8 cell: 8 bytes per place before gzip, about 4.7 after, 70 MB for the country. The browser reads tiles straight into typed arrays. A 50-mile market around New York is 825,000 places and replans in about 60 ms on the main thread.
 
 **Names on demand.** Names are 140 MB, twice the size of everything else, and only needed when someone opens a pin. They live in a second file per tile, stored as one compressed block per category, and are fetched with HTTP `Range` requests. Opening a pin downloads a few kilobytes.
 
@@ -73,13 +75,13 @@ I could not find Meta documentation for bulk-importing pins in Ads Manager, so t
 ## Trade-offs and cuts
 
 - **Venues are a proxy, not people.** Overture has no population, so Pinpoint says where to aim and never how many people are there. The app states this, and points to the ad platform's own audience estimate. I considered using Overture's addresses theme as a household count, but US address coverage is uneven by county, and a reach number that is wrong in some states is worse than none.
-- **US only.** Radius-in-miles and 5-digit ZIPs are US conventions, and the country filter keeps the data at 208 MB. The pipeline is one bbox away from another country.
+- **US only.** Radius-in-miles and 5-digit ZIPs are US conventions, and the country filter keeps the data near 215 MB. The pipeline is one bbox away from another country.
 - **Confidence ≥ 0.6.** Together with dropping permanently closed places, this removes 4.0M of 18.8M US places. It costs some real venues and removes many duplicates; I chose precision because a pin full of ghost businesses destroys trust faster than a missing one.
 - **One pin radius per plan.** Mixed radii would cover more with fewer pins, but make the ranking harder to explain. Cut.
 - **No pin editing.** You can't drag or delete a pin; you change the brief and replan. For a planning tool I'd add this next.
 - **ZIPs have no polygons.** A ZIP here is the set of places whose address says so. That's enough to rank and export, but ZIPs are highlighted on the map by their venues rather than drawn as areas.
 - **Presets are my judgment.** "Parents of young kids" is ten categories I picked. They're editable, and the URL keeps custom ones.
-- **Data size.** 208 MB of static tiles is fine for a CDN but past some hosts' free limits, which is why this is on GitHub Pages rather than Vercel.
+- **Data size.** About 215 MB of static tiles is fine for a CDN but past some hosts' free limits, which is why this is on GitHub Pages rather than Vercel.
 
 ## Run it
 
@@ -97,7 +99,7 @@ cd ../app
 npm install
 npm run dev
 
-npm test          # 26 tests; 4 of them run the real tiles end to end when the data is built
+npm test          # 28 tests; 5 of them run the real tiles end to end when the data is built
 npm run build     # static site in app/dist
 ```
 

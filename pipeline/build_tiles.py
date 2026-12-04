@@ -6,20 +6,21 @@ Outputs (to ../app/public/data):
 
   manifest.json      release, totals, and the list of tiles that exist
   categories.json    Overture's place taxonomy as seen in the US, with counts
+  brands.json        chains with 25+ US locations (Overture's brand field)
   cities.json        US localities (Overture divisions) for the market search
   tiles/{x}_{y}.bin    gzip'd points for one zoom-8 web-mercator tile
   tiles/{x}_{y}.names  place names, one raw-deflate block per category
 
 Why a custom format instead of GeoJSON/PMTiles: the app does its maths in the
 browser on *every* place in a market (the selected venues, plus all places as
-a baseline), so it wants typed arrays, not features. A point costs 6 bytes
+a baseline), so it wants typed arrays, not features. A point costs 8 bytes
 before gzip. Names are only needed when someone inspects a pin, so they live
 in a second file laid out per category and are fetched with HTTP Range
 requests — a click downloads a few KB, not the whole tile's names.
 
 .bin layout (little-endian, whole file gzip'd):
 
-  char[4]  magic "PPT1"
+  char[4]  magic "PPT2"
   u32      n        points
   u32      k        category runs
   u32      nz       distinct ZIPs
@@ -28,6 +29,7 @@ requests — a click downloads a few KB, not the whole tile's names.
   n  x u16          x within tile (0..65535, web mercator)
   n  x u16          y within tile
   n  x u16          index into ZIP table (0xFFFF = unknown)
+  n  x u16          brand id (0 = none or a brand too small to list)
 
 Points are sorted by category, so a "run" is a contiguous slice.
 """
@@ -54,6 +56,8 @@ TILE_ZOOM = 8
 # Below 0.6 the US data is dominated by duplicates and long-dead listings.
 MIN_CONFIDENCE = 0.6
 MAX_CITIES = 9000
+# A brand needs enough locations to be worth planning around.
+MIN_BRAND_LOCATIONS = 25
 NO_ZIP = 0xFFFF
 
 
@@ -82,12 +86,25 @@ def prepare(con: duckdb.DuckDBPyConnection) -> None:
     )
     con.execute(
         f"""
+        CREATE OR REPLACE TABLE brands AS
+        SELECT (row_number() OVER (ORDER BY count(*) DESC, brand))::USMALLINT AS brand_id, brand, count(*) AS n
+        FROM '{(DATA / 'us_places.parquet').as_posix()}'
+        WHERE confidence >= {MIN_CONFIDENCE}
+          AND operating_status IS DISTINCT FROM 'permanently_closed'
+          AND brand IS NOT NULL
+        GROUP BY brand
+        HAVING count(*) >= {MIN_BRAND_LOCATIONS}
+        """
+    )
+    con.execute(
+        f"""
         CREATE OR REPLACE TABLE pts AS
         WITH src AS (
             SELECT
                 floor((lon + 180) / 360 * {scale})::BIGINT AS gx,
                 floor((1 - ln(tan(radians(lat)) + 1 / cos(radians(lat))) / pi()) / 2 * {scale})::BIGINT AS gy,
                 category,
+                brand,
                 TRY_CAST(substr(postcode, 1, 5) AS INTEGER) AS zip,
                 replace(replace(name, chr(10), ' '), chr(13), ' ') AS name
             FROM '{(DATA / 'us_places.parquet').as_posix()}'
@@ -101,8 +118,9 @@ def prepare(con: duckdb.DuckDBPyConnection) -> None:
             (gx & 65535)::USMALLINT   AS px,
             (gy & 65535)::USMALLINT   AS py,
             zip,
+            coalesce(b.brand_id, 0)::USMALLINT AS brand_id,
             name
-        FROM src LEFT JOIN cats c USING (category)
+        FROM src LEFT JOIN cats c USING (category) LEFT JOIN brands b USING (brand)
         ORDER BY tx, ty, cat_id, py, px
         """
     )
@@ -110,7 +128,7 @@ def prepare(con: duckdb.DuckDBPyConnection) -> None:
 
 def write_tile(con: duckdb.DuckDBPyConnection, tx: int, ty: int, tiles_dir: Path) -> int:
     r = con.execute(
-        "SELECT cat_id, px, py, zip, name FROM pts WHERE tx = ? AND ty = ? ORDER BY cat_id, py, px",
+        "SELECT cat_id, px, py, zip, brand_id, name FROM pts WHERE tx = ? AND ty = ? ORDER BY cat_id, py, px",
         [tx, ty],
     ).fetchnumpy()
     cat, px, py, names = r["cat_id"], r["px"], r["py"], r["name"]
@@ -135,13 +153,14 @@ def write_tile(con: duckdb.DuckDBPyConnection, tx: int, ty: int, tiles_dir: Path
 
     body = b"".join(
         [
-            b"PPT1",
+            b"PPT2",
             struct.pack("<III", n, len(run_cats), len(zips)),
             bytes(runs),
             zips.astype("<u4").tobytes(),
             px.astype("<u2").tobytes(),
             py.astype("<u2").tobytes(),
             zip_idx.astype("<u2").tobytes(),
+            r["brand_id"].astype("<u2").tobytes(),
         ]
     )
     (tiles_dir / f"{tx}_{ty}.bin").write_bytes(gzip.compress(body, 9, mtime=0))
@@ -163,6 +182,13 @@ def write_categories(con: duckdb.DuckDBPyConnection) -> int:
     ]
     (OUT / "categories.json").write_text(json.dumps(cats, separators=(",", ":")))
     return len(cats)
+
+
+def write_brands(con: duckdb.DuckDBPyConnection) -> int:
+    rows = con.execute("SELECT brand_id, brand, n FROM brands ORDER BY brand_id").fetchall()
+    brands = [{"id": i, "name": name, "n": n} for i, name, n in rows]
+    (OUT / "brands.json").write_text(json.dumps(brands, separators=(",", ":"), ensure_ascii=False), encoding="utf-8")
+    return len(brands)
 
 
 def write_cities(con: duckdb.DuckDBPyConnection) -> int:
@@ -205,6 +231,7 @@ def main() -> None:
 
     n_cats = write_categories(con)
     n_cities = write_cities(con)
+    n_brands = write_brands(con)
     manifest = {
         "release": release,
         "tileZoom": TILE_ZOOM,
@@ -212,6 +239,7 @@ def main() -> None:
         "places": total,
         "categories": n_cats,
         "cities": n_cities,
+        "brands": n_brands,
         "tiles": [f"{tx}_{ty}" for tx, ty, _ in tiles],
     }
     (OUT / "manifest.json").write_text(json.dumps(manifest, separators=(",", ":")))

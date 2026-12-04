@@ -59,6 +59,23 @@ describe.skipIf(!hasData)('built data', () => {
     expect(names.some((n) => /vet|animal|pet/i.test(n))).toBe(true)
   })
 
+  it('selects places by brand as well as by category', () => {
+    const brands = readJson<{ id: number; name: string; n: number }[]>('brands.json')
+    const petsmart = brands.find((b) => b.name === 'PetSmart')!
+    expect(petsmart.n).toBeGreaterThan(500)
+    const tiles = tilesForCircle(denver, 20).filter((k) => manifest.tiles.includes(k)).map(readTile)
+    const byBrand = buildMarket(tiles, denver, 20, new Set(), new Set([petsmart.id]))
+    expect(byBrand.n).toBeGreaterThan(5)
+    expect(byBrand.n).toBeLessThan(60)
+    // Adding the pet store category can only add venues, and never counts a PetSmart twice.
+    const petStore = byKey.get('pet_store')!.id
+    const both = buildMarket(tiles, denver, 20, new Set([petStore]), new Set([petsmart.id]))
+    const stores = buildMarket(tiles, denver, 20, new Set([petStore]))
+    expect(both.n).toBeGreaterThanOrEqual(Math.max(stores.n, byBrand.n))
+    expect(both.n).toBeLessThanOrEqual(stores.n + byBrand.n)
+    expect(both.baseTotal).toBe(stores.baseTotal)
+  })
+
   it('plans Denver for pet owners: pins concentrate venues well beyond their share of area', () => {
     const tiles = tilesForCircle(denver, 20).filter((k) => manifest.tiles.includes(k)).map(readTile)
     const cats = new Set(AUDIENCES.find((a) => a.id === 'pets')!.categories.map((k) => byKey.get(k)!.id))

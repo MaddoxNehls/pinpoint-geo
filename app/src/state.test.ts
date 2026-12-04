@@ -12,6 +12,13 @@ describe('settings in the URL', () => {
     expect(decodeSettings(encodeSettings(s))).toEqual(s)
   })
 
+  it('round-trips brands, including names with punctuation', () => {
+    const s: Settings = { ...DEFAULTS, audienceId: null, categories: [], brands: ["Dunkin'", 'H&R Block', 'Exxon & Mobil Stations'] }
+    expect(decodeSettings(encodeSettings(s))).toEqual(s)
+    const mixed: Settings = { ...DEFAULTS, audienceId: null, categories: ['pet_store'], brands: ['Petco'] }
+    expect(decodeSettings('#' + encodeSettings(mixed))).toEqual(mixed)
+  })
+
   it('falls back to defaults for anything malformed', () => {
     expect(decodeSettings('')).toEqual(DEFAULTS)
     expect(decodeSettings('#a=nope&ll=abc&r=7&pin=99&n=5000&by=magic')).toEqual(DEFAULTS)

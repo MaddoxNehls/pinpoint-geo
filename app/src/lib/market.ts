@@ -32,7 +32,8 @@ export interface Market {
   baseByZip: Map<number, number>
 }
 
-export function buildMarket(tiles: Tile[], center: LonLat, radiusMi: number, categories: ReadonlySet<number>): Market {
+/** A place is a venue if its category is in `categories` or its brand is in `brands`. */
+export function buildMarket(tiles: Tile[], center: LonLat, radiusMi: number, categories: ReadonlySet<number>, brands: ReadonlySet<number> = new Set()): Market {
   const proj = makeProjection(center)
   const tileSize = WORLD / 2 ** TILE_ZOOM
   const r2 = radiusMi * radiusMi
@@ -55,7 +56,8 @@ export function buildMarket(tiles: Tile[], center: LonLat, radiusMi: number, cat
     const xOff = ox / proj.unitsPerMile
     const yOff = oy / proj.unitsPerMile
     for (const run of tile.runs) {
-      const selected = categories.has(run.cat)
+      const wholeRun = categories.has(run.cat)
+      const checkBrand = !wholeRun && brands.size > 0
       for (let i = run.start, end = run.start + run.count; i < end; i++) {
         const x = xOff + tile.x[i] * scale
         const y = -(yOff + tile.y[i] * scale)
@@ -67,7 +69,7 @@ export function buildMarket(tiles: Tile[], center: LonLat, radiusMi: number, cat
         baseGrid[gy * baseSize + gx]++
         baseTotal++
         if (zip) baseByZip.set(zip, (baseByZip.get(zip) ?? 0) + 1)
-        if (selected) {
+        if (wholeRun || (checkBrand && brands.has(tile.brand[i]))) {
           xs.push(x)
           ys.push(y)
           cats.push(run.cat)

@@ -13,6 +13,8 @@ export interface Settings {
   /** A preset id, or null once the venue types have been edited by hand. */
   audienceId: string | null
   categories: string[]
+  /** Chains to plan around, by Overture brand name. */
+  brands: string[]
   city: City
   radiusMi: number
   pinRadiusMi: number
@@ -27,6 +29,7 @@ export const MAX_PINS = 50
 export const DEFAULTS: Settings = {
   audienceId: 'pets',
   categories: AUDIENCES[0].categories,
+  brands: [],
   city: { name: 'Denver', st: 'CO', lat: 39.7392, lon: -104.9849 },
   radiusMi: 20,
   pinRadiusMi: 2,
@@ -37,7 +40,10 @@ export const DEFAULTS: Settings = {
 export function encodeSettings(s: Settings): string {
   const p = new URLSearchParams()
   if (s.audienceId) p.set('a', s.audienceId)
-  else p.set('cats', s.categories.join(','))
+  else {
+    if (s.categories.length) p.set('cats', s.categories.join(','))
+    if (s.brands.length) p.set('brands', s.brands.join('|'))
+  }
   p.set('city', `${s.city.name},${s.city.st}`)
   p.set('ll', `${s.city.lat.toFixed(4)},${s.city.lon.toFixed(4)}`)
   p.set('r', String(s.radiusMi))
@@ -58,9 +64,13 @@ export function decodeSettings(hash: string): Settings {
   if (preset) {
     s.audienceId = preset.id
     s.categories = preset.categories
-  } else if (cats?.length) {
-    s.audienceId = null
-    s.categories = cats
+  } else {
+    const brands = p.get('brands')?.split('|').filter(Boolean) ?? []
+    if (cats?.length || brands.length) {
+      s.audienceId = null
+      s.categories = cats ?? []
+      s.brands = brands
+    }
   }
 
   const [lat, lon] = (p.get('ll') ?? '').split(',').map(Number)

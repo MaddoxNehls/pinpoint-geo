@@ -4,7 +4,7 @@
  */
 import { useId, useMemo, useState, type ReactNode } from 'react'
 import { int } from '../format'
-import type { Category, Reference } from '../hooks/useData'
+import type { Brand, Category, Reference } from '../hooks/useData'
 import { AUDIENCES } from '../lib/audiences'
 import { MARKET_RADII, MAX_PINS, PIN_RADII, type City, type Settings } from '../state'
 
@@ -30,7 +30,7 @@ export function Brief({ settings, reference, onChange }: Props) {
   return (
     <section className="brief" aria-label="Plan settings">
       <p className="sentence">
-        Reach {token('audience', audience ? audience.name.toLowerCase() : `a custom audience (${settings.categories.length} venue types)`)} within{' '}
+        Reach {token('audience', audience ? audience.name.toLowerCase() : customLabel(settings))} within{' '}
         {token('radius', `${settings.radiusMi} miles`)} of {token('city', `${settings.city.name}${settings.city.st ? `, ${settings.city.st}` : ''}`)} using up to{' '}
         {token('pins', `${settings.maxPins} pins`)} of {token('pinRadius', `${settings.pinRadiusMi} mi radius`)}, placed where{' '}
         {token('objective', settings.objective === 'lift' ? 'they over-index' : 'venues are densest')}.
@@ -96,6 +96,12 @@ export function Brief({ settings, reference, onChange }: Props) {
   )
 }
 
+function customLabel({ categories, brands }: Settings): string {
+  if (categories.length === 0 && brands.length > 0 && brands.length <= 2) return `${brands.join(' and ')} shoppers`
+  const parts = [categories.length && `${categories.length} venue ${categories.length === 1 ? 'type' : 'types'}`, brands.length && `${brands.length} ${brands.length === 1 ? 'brand' : 'brands'}`]
+  return `a custom audience (${parts.filter(Boolean).join(', ')})`
+}
+
 function Choices<T extends number>({ label, hint, options, value, onPick }: { label: string; hint: string; options: { value: T; label: string }[]; value: T; onPick: (v: T) => void }) {
   return (
     <fieldset className="field">
@@ -115,26 +121,38 @@ function Choices<T extends number>({ label, hint, options, value, onPick }: { la
 function AudienceEditor({ settings, reference, onChange }: Props) {
   const [query, setQuery] = useState('')
   const selected = settings.categories
+  const brands = settings.brands
   const matches = useMemo(() => searchCategories(reference?.categories ?? [], query, selected), [reference, query, selected])
+  const brandMatches = useMemo(() => searchBrands(reference?.brands ?? [], query, brands), [reference, query, brands])
   const setCategories = (categories: string[]) => onChange({ audienceId: null, categories })
+  const setBrands = (next: string[]) => onChange({ audienceId: null, brands: next })
+  const onlyOne = selected.length + brands.length === 1
 
   return (
     <div className="field">
       <span className="field-label">Start from an audience</span>
       <div className="presets">
         {AUDIENCES.map((a) => (
-          <button key={a.id} type="button" aria-pressed={a.id === settings.audienceId} onClick={() => onChange({ audienceId: a.id, categories: a.categories })}>
+          <button key={a.id} type="button" aria-pressed={a.id === settings.audienceId} onClick={() => onChange({ audienceId: a.id, categories: a.categories, brands: [] })}>
             {a.name}
           </button>
         ))}
       </div>
 
-      <span className="field-label">Venue types that define it</span>
+      <span className="field-label">Venue types and brands that define it</span>
       <ul className="chips">
         {selected.map((key) => (
           <li key={key}>
             {reference?.byKey.get(key)?.label ?? key}
-            <button type="button" aria-label={`Remove ${reference?.byKey.get(key)?.label ?? key}`} disabled={selected.length === 1} onClick={() => setCategories(selected.filter((k) => k !== key))}>
+            <button type="button" aria-label={`Remove ${reference?.byKey.get(key)?.label ?? key}`} disabled={onlyOne} onClick={() => setCategories(selected.filter((k) => k !== key))}>
+              ×
+            </button>
+          </li>
+        ))}
+        {brands.map((name) => (
+          <li key={`brand:${name}`} className="brand">
+            {name}
+            <button type="button" aria-label={`Remove ${name}`} disabled={onlyOne} onClick={() => setBrands(brands.filter((b) => b !== name))}>
               ×
             </button>
           </li>
@@ -142,12 +160,29 @@ function AudienceEditor({ settings, reference, onChange }: Props) {
       </ul>
 
       <label className="search">
-        <span className="visually-hidden">Add a venue type</span>
-        <input type="search" placeholder="Add a venue type, e.g. climbing gym" value={query} onChange={(e) => setQuery(e.target.value)} />
+        <span className="visually-hidden">Add a venue type or brand</span>
+        <input type="search" placeholder="Add a venue type or a brand, e.g. yoga studio, Petco" value={query} onChange={(e) => setQuery(e.target.value)} />
       </label>
       {query.trim() && (
         <ul className="options">
-          {matches.length === 0 && <li className="empty">No venue type matches “{query.trim()}”. Overture's categories are literal: try a simpler word.</li>}
+          {matches.length + brandMatches.length === 0 && <li className="empty">No venue type or brand matches “{query.trim()}”. Overture's categories are literal: try a simpler word.</li>}
+          {brandMatches.map((b) => (
+            <li key={`brand:${b.id}`}>
+              <button
+                type="button"
+                onClick={() => {
+                  setBrands([...brands, b.name])
+                  setQuery('')
+                }}
+              >
+                <span>
+                  {b.name}
+                  <small>Brand: plan around its locations</small>
+                </span>
+                <span className="count">{int(b.n)} in the US</span>
+              </button>
+            </li>
+          ))}
           {matches.map((c) => (
             <li key={c.key}>
               <button
@@ -169,6 +204,23 @@ function AudienceEditor({ settings, reference, onChange }: Props) {
       )}
     </div>
   )
+}
+
+/** Brands are listed largest first, so the first few matches are the ones people mean. */
+function searchBrands(all: Brand[], query: string, exclude: string[]): Brand[] {
+  const q = query.trim().toLowerCase()
+  if (q.length < 2) return []
+  const taken = new Set(exclude)
+  const starts: Brand[] = []
+  const contains: Brand[] = []
+  for (const b of all) {
+    if (taken.has(b.name)) continue
+    const name = b.name.toLowerCase()
+    if (name.startsWith(q)) starts.push(b)
+    else if (name.includes(q)) contains.push(b)
+    if (starts.length >= 4) break
+  }
+  return [...starts, ...contains].slice(0, 4)
 }
 
 function searchCategories(all: Category[], query: string, exclude: string[]): Category[] {

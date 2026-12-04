@@ -231,6 +231,10 @@ a {
   font-size: 13px;
 }
 
+.chips li.brand {
+  background: var(--pin-wash);
+}
+
 .chips button {
   width: 22px;
   height: 22px;

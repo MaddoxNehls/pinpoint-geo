@@ -1,7 +1,6 @@
-import { useEffect, useMemo, useState } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
 import { Brief } from './components/Brief'
 import { ExportDialog } from './components/ExportDialog'
-import { MapView } from './components/MapView'
 import { Results } from './components/Results'
 import { useMarketTiles, useReference } from './hooks/useData'
 import { AUDIENCES } from './lib/audiences'
@@ -11,6 +10,11 @@ import { rankZips } from './lib/zips'
 import { decodeSettings, encodeSettings, type Settings } from './state'
 
 export type Tab = 'pins' | 'zips'
+
+// MapLibre is most of the bundle; the plan itself doesn't need to wait for it.
+const MapView = lazy(() => import('./components/MapView').then((m) => ({ default: m.MapView })))
+
+const listOf = (names: string[]) => (names.length <= 1 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`)
 
 export default function App() {
   const [settings, setSettings] = useState<Settings>(() => decodeSettings(window.location.hash))
@@ -51,18 +55,28 @@ export default function App() {
     return ids
   }, [ref, settings.categories])
 
+  const brandIds = useMemo(() => {
+    const ids = new Set<number>()
+    for (const name of settings.brands) {
+      const b = ref?.brandByName.get(name)
+      if (b) ids.add(b.id)
+    }
+    return ids
+  }, [ref, settings.brands])
+
   const { city, radiusMi, pinRadiusMi, maxPins, objective } = settings
   const market = useMemo(
-    () => (tiles.status === 'ready' ? buildMarket(tiles.data, { lat: city.lat, lon: city.lon }, radiusMi, categoryIds) : null),
+    () => (tiles.status === 'ready' ? buildMarket(tiles.data, { lat: city.lat, lon: city.lon }, radiusMi, categoryIds, brandIds) : null),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [tiles.status === 'ready' ? tiles.data : null, city.lat, city.lon, radiusMi, categoryIds],
+    [tiles.status === 'ready' ? tiles.data : null, city.lat, city.lon, radiusMi, categoryIds, brandIds],
   )
   const plan = useMemo(() => (market ? planPins(market, { pinRadiusMi, maxPins, objective }) : null), [market, pinRadiusMi, maxPins, objective])
   const zipPlan = useMemo(() => (market ? rankZips(market, objective) : null), [market, objective])
   const zipRows = useMemo(() => zipPlan?.rows.slice(0, zipCount) ?? [], [zipPlan, zipCount])
   const zipSet = useMemo(() => new Set(zipRows.map((r) => Number(r.zip))), [zipRows])
 
-  const noun = AUDIENCES.find((a) => a.id === settings.audienceId)?.noun ?? 'matching venues'
+  const brandsOnly = settings.categories.length === 0 && settings.brands.length > 0 && settings.brands.length <= 3
+  const noun = AUDIENCES.find((a) => a.id === settings.audienceId)?.noun ?? (brandsOnly ? `${listOf(settings.brands)} locations` : 'matching venues')
   const error = reference.status === 'error' ? reference.message : tiles.status === 'error' ? tiles.message : null
 
   return (
@@ -119,6 +133,7 @@ export default function App() {
         </footer>
       </aside>
 
+      <Suspense fallback={<div className="map-wrap" />}>
       <MapView
         settings={settings}
         reference={ref}
@@ -132,6 +147,7 @@ export default function App() {
           setSelectedPin(i)
         }}
       />
+      </Suspense>
 
       {exporting && market && plan && (
         <ExportDialog settings={settings} market={market} plan={plan} zipRows={zipRows} initialTab={tab} onClose={() => setExporting(false)} />

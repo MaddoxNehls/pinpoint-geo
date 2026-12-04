@@ -12,11 +12,20 @@ export interface Category {
   n: number
 }
 
+export interface Brand {
+  id: number
+  name: string
+  /** Locations across the US. */
+  n: number
+}
+
 export interface Reference {
   manifest: Manifest
   categories: Category[]
   byKey: Map<string, Category>
   byId: Map<number, Category>
+  brands: Brand[]
+  brandByName: Map<string, Brand>
   cities: City[]
 }
 
@@ -29,8 +38,8 @@ export function useReference(): Loadable<Reference> {
   const [state, setState] = useState<Loadable<Reference>>({ status: 'loading' })
   useEffect(() => {
     let live = true
-    Promise.all([loadJson<Manifest>('manifest.json'), loadJson<Category[]>('categories.json'), loadJson<[string, string, number, number, number][]>('cities.json')])
-      .then(([manifest, categories, cities]) => {
+    Promise.all([loadJson<Manifest>('manifest.json'), loadJson<Category[]>('categories.json'), loadJson<[string, string, number, number, number][]>('cities.json'), loadJson<Brand[]>('brands.json')])
+      .then(([manifest, categories, cities, brands]) => {
         if (!live) return
         setState({
           status: 'ready',
@@ -39,6 +48,8 @@ export function useReference(): Loadable<Reference> {
             categories,
             byKey: new Map(categories.map((c) => [c.key, c])),
             byId: new Map(categories.map((c) => [c.id, c])),
+            brands,
+            brandByName: new Map(brands.map((b) => [b.name, b])),
             cities: cities.map(([name, st, lat, lon]) => ({ name, st, lat, lon })),
           },
         })
