@@ -19,6 +19,12 @@ describe('settings in the URL', () => {
     expect(decodeSettings('#' + encodeSettings(mixed))).toEqual(mixed)
   })
 
+  it('round-trips skipped areas', () => {
+    const s: Settings = { ...DEFAULTS, skips: [{ lat: 39.65241, lon: -104.9567, radiusMi: 2 }, { lat: 39.8, lon: -105.1, radiusMi: 3 }] }
+    expect(decodeSettings(encodeSettings(s))).toEqual(s)
+    expect(decodeSettings('skip=abc;1,2;39.7,-105,2').skips).toEqual([{ lat: 39.7, lon: -105, radiusMi: 2 }])
+  })
+
   it('falls back to defaults for anything malformed', () => {
     expect(decodeSettings('')).toEqual(DEFAULTS)
     expect(decodeSettings('#a=nope&ll=abc&r=7&pin=99&n=5000&by=magic')).toEqual(DEFAULTS)

@@ -24,6 +24,8 @@ export interface PlanOptions {
   pinRadiusMi: number
   maxPins: number
   objective: Objective
+  /** Areas the buyer has ruled out (miles from the market centre). Venues inside are never targeted. */
+  skip?: { x: number; y: number; radiusMi: number }[]
 }
 
 export interface Pin {
@@ -47,7 +49,7 @@ export interface Pin {
 
 export interface Plan {
   pins: Pin[]
-  /** For each venue, the 0-based pin that first covered it, or -1. */
+  /** For each venue, the 0-based pin that first covered it, -1 if uncovered, or -2 if it sits in a skipped area. */
   assignment: Int16Array
   covered: number
   total: number
@@ -58,6 +60,9 @@ export interface Plan {
   /** Share of all the market's places inside at least one pin. */
   placeShare: number
 }
+
+const UNCOVERED = -1
+const SKIPPED = -2
 
 /** Buckets venue indices by grid cell so "what is near here" is a 3x3 lookup. */
 class SpatialHash {
@@ -126,13 +131,14 @@ export function planPins(m: Market, opts: PlanOptions): Plan {
   if (m.n === 0 || opts.maxPins <= 0) return empty
 
   const hash = new SpatialHash(m.x, m.y, R, r)
+  for (const s of opts.skip ?? []) hash.forEachWithin(s.x, s.y, s.radiusMi, (i) => (assignment[i] = SKIPPED))
   /** Venues per place across the whole market: what a "typical" area looks like. */
   const marketRate = m.baseTotal > 0 ? m.n / m.baseTotal : 0
 
   const countUncovered = (cx: number, cy: number) => {
     let n = 0
     hash.forEachWithin(cx, cy, r, (i) => {
-      if (assignment[i] < 0) n++
+      if (assignment[i] === UNCOVERED) n++
     })
     return n
   }
@@ -187,7 +193,7 @@ export function planPins(m: Market, opts: PlanOptions): Plan {
       let sy = 0
       let n = 0
       hash.forEachWithin(cx, cy, r, (i) => {
-        if (assignment[i] < 0) {
+        if (assignment[i] === UNCOVERED) {
           sx += m.x[i]
           sy += m.y[i]
           n++
@@ -207,7 +213,7 @@ export function planPins(m: Market, opts: PlanOptions): Plan {
     const pinIndex = pins.length
     hash.forEachWithin(cx, cy, r, (i) => {
       venues++
-      if (assignment[i] < 0) {
+      if (assignment[i] === UNCOVERED) {
         assignment[i] = pinIndex
         added++
       }

@@ -53,6 +53,19 @@ describe('planPins', () => {
     expect(plan.areaShare).toBeCloseTo(0.04, 2)
   })
 
+  it('leaves a skipped area alone and spends the pin on the next best place', () => {
+    const rand = seeded(8)
+    const venues = [...cluster(rand, -5, 0, 60, 0.6), ...cluster(rand, 4, 4, 30, 0.6)]
+    const m = fakeMarket(10, venues)
+    const plan = planPins(m, { pinRadiusMi: 1, maxPins: 1, objective: 'reach', skip: [{ x: -5, y: 0, radiusMi: 1 }] })
+    expect(plan.pins).toHaveLength(1)
+    expect(plan.pins[0].added).toBe(30)
+    expect(plan.pins[0].x).toBeGreaterThan(0)
+    // Skipped venues still count in the market total, so coverage is honest about what was given up.
+    expect(plan.coverage).toBeCloseTo(30 / 90)
+    expect([...plan.assignment].filter((a) => a === -2).length).toBeGreaterThan(50)
+  })
+
   it('lift prefers the over-indexed neighbourhood to the bigger but busier downtown', () => {
     const rand = seeded(6)
     // Downtown: 50 venues among 5,000 places. Neighbourhood: 30 venues among 200.

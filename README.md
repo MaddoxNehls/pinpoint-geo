@@ -24,6 +24,7 @@ The controls are one sentence. Click any underlined phrase to change it:
 - **Brands**: the same search finds 4,400 chains. Type "Petco" to plan around a competitor's locations, alone or mixed with venue types.
 - **Market**: any of 9,000 US cities and towns, with a 5 to 50 mile radius.
 - **Result**: a ranked list of pins on the map, and the same plan as ZIP codes. Click a pin to see what's in it, including real venue names.
+- **Skip an area**: if a pin lands somewhere you don't serve, skip it. The planner leaves that area alone and spends the pin on the next best place.
 - **Export**: Google Ads Editor CSV, Meta Marketing API targeting JSON, a ZIP list for Meta, Google and TikTok, plus plain CSV and GeoJSON.
 - **Share**: the URL holds the whole plan.
 
@@ -78,7 +79,7 @@ I could not find Meta documentation for bulk-importing pins in Ads Manager, so t
 - **US only.** Radius-in-miles and 5-digit ZIPs are US conventions, and the country filter keeps the data near 215 MB. The pipeline is one bbox away from another country.
 - **Confidence ≥ 0.6.** Together with dropping permanently closed places, this removes 4.0M of 18.8M US places. It costs some real venues and removes many duplicates; I chose precision because a pin full of ghost businesses destroys trust faster than a missing one.
 - **One pin radius per plan.** Mixed radii would cover more with fewer pins, but make the ranking harder to explain. Cut.
-- **No pin editing.** You can't drag or delete a pin; you change the brief and replan. For a planning tool I'd add this next.
+- **Skipping, not dragging.** You can rule an area out and the planner works around it, but you can't drag a pin to an exact spot. Skipping keeps every pin a planner's choice with stats that stay true; free dragging would need the numbers to explain a human override. I'd add it next.
 - **ZIPs have no polygons.** A ZIP here is the set of places whose address says so. That's enough to rank and export, but ZIPs are highlighted on the map by their venues rather than drawn as areas.
 - **Presets are my judgment.** "Parents of young kids" is ten categories I picked. They're editable, and the URL keeps custom ones.
 - **Data size.** About 215 MB of static tiles is fine for a CDN but past some hosts' free limits, which is why this is on GitHub Pages rather than Vercel.
@@ -99,7 +100,7 @@ cd ../app
 npm install
 npm run dev
 
-npm test          # 28 tests; 5 of them run the real tiles end to end when the data is built
+npm test          # 30 tests; 5 of them run the real tiles end to end when the data is built
 npm run build     # static site in app/dist
 ```
 

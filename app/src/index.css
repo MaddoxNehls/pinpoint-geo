@@ -78,8 +78,11 @@ a {
   flex-direction: column;
   min-height: 0;
   overflow-y: auto;
-  border-right: 1px solid var(--line);
-  scrollbar-gutter: stable;
+  position: relative;
+  z-index: 2;
+  box-shadow: 1px 0 0 var(--line), 12px 0 32px -18px rgb(28 27 58 / 0.28);
+  scrollbar-width: thin;
+  scrollbar-color: #d5d3e2 transparent;
 }
 
 .panel > * {
@@ -89,16 +92,35 @@ a {
 .masthead {
   padding-top: 24px;
   display: flex;
-  align-items: baseline;
-  gap: 12px;
+  align-items: center;
+  gap: 14px;
 }
 
 .masthead h1 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   margin: 0;
   font-family: var(--display);
   font-size: 20px;
   font-weight: 700;
   letter-spacing: -0.02em;
+}
+
+.masthead svg {
+  width: 22px;
+  height: 22px;
+  flex: none;
+}
+
+.mark-ring {
+  fill: rgb(91 61 245 / 0.16);
+  stroke: var(--pin);
+  stroke-width: 1.75;
+}
+
+.mark-dot {
+  fill: var(--venue);
 }
 
 .masthead p {
@@ -118,9 +140,9 @@ a {
 .sentence {
   margin: 0;
   font-family: var(--display);
-  font-size: 25px;
+  font-size: 26px;
   font-weight: 500;
-  line-height: 1.42;
+  line-height: 1.44;
   letter-spacing: -0.015em;
   text-wrap: pretty;
 }
@@ -140,8 +162,22 @@ a {
   border-radius: 4px;
 }
 
+.token {
+  text-decoration-color: rgb(91 61 245 / 0.45);
+  transition: background-color 0.15s, box-shadow 0.15s, text-decoration-color 0.15s;
+}
+
 .token:hover {
   text-decoration-style: solid;
+  text-decoration-color: var(--pin);
+  background: var(--pin-wash);
+  box-shadow: 0 0 0 3px var(--pin-wash);
+}
+
+.brief-hint {
+  margin: 12px 0 0;
+  font-size: 13px;
+  color: var(--ink-soft);
 }
 
 .token[aria-expanded='true'] {
@@ -155,6 +191,14 @@ a {
   padding: 16px;
   background: var(--wash);
   border-radius: 12px;
+  animation: reveal 0.18s ease-out;
+}
+
+@keyframes reveal {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
 }
 
 .field {
@@ -365,9 +409,9 @@ input[type='range'] {
 .headline h2 {
   margin: 0;
   font-family: var(--display);
-  font-size: 21px;
+  font-size: 23px;
   font-weight: 650;
-  line-height: 1.28;
+  line-height: 1.26;
   letter-spacing: -0.015em;
   text-wrap: balance;
 }
@@ -408,8 +452,8 @@ input[type='range'] {
 
 .track {
   flex: 1;
-  height: 8px;
-  border-radius: 4px;
+  height: 10px;
+  border-radius: 5px;
   background: var(--wash);
   overflow: hidden;
 }
@@ -417,19 +461,32 @@ input[type='range'] {
 .fill {
   display: block;
   height: 100%;
-  border-radius: 4px;
-  background: var(--ink-soft);
-  transition: width 0.35s ease;
+  border-radius: 5px;
+  background: #8b89a6;
+  transition: width 0.45s cubic-bezier(0.2, 0.8, 0.2, 1);
+  transform-origin: left;
+  animation: grow 0.5s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+@keyframes grow {
+  from {
+    transform: scaleX(0);
+  }
 }
 
 .bar.venue .fill {
-  background: var(--venue);
+  background: linear-gradient(90deg, #f58a3c, var(--venue));
+}
+
+.bar.venue .value {
+  color: #d9560d;
 }
 
 .bar .value {
   width: 3.2em;
   text-align: right;
   font-family: var(--display);
+  font-size: 17px;
   font-weight: 650;
   font-variant-numeric: tabular-nums;
 }
@@ -487,13 +544,64 @@ input[type='range'] {
 
 .pins li {
   border-bottom: 1px solid var(--line);
+  margin-inline: -12px;
+  padding-inline: 12px;
+  transition: background-color 0.12s;
+}
+
+.pins li:hover,
+.pins li.open {
+  background: var(--wash);
+  border-radius: 10px;
+  border-bottom-color: transparent;
+}
+
+.skipped {
+  margin: -6px 0 16px;
+  font-size: 13px;
+  color: var(--ink-soft);
+}
+
+.link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--pin);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.button.small {
+  margin-top: 10px;
+  padding: 5px 10px;
+  font-size: 13px;
+}
+
+.skeleton {
+  display: grid;
+  gap: 10px;
+  width: 100%;
+  margin-top: 6px;
+}
+
+.skeleton i {
+  display: block;
+  height: 22px;
+  border-radius: 6px;
+  background: linear-gradient(90deg, var(--wash) 25%, #ebe9f4 50%, var(--wash) 75%);
+  background-size: 200% 100%;
+  animation: shimmer 1.3s linear infinite;
+}
+
+@keyframes shimmer {
+  to {
+    background-position: -200% 0;
+  }
 }
 
 .pins li.open {
   background: var(--wash);
-  margin-inline: -12px;
-  padding-inline: 12px;
-  border-radius: 10px;
   border-bottom-color: transparent;
 }
 
@@ -516,6 +624,7 @@ input[type='range'] {
   font-size: 12px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
+  box-shadow: 0 0 0 3px rgb(91 61 245 / 0.14);
 }
 
 .pin-main {
@@ -651,8 +760,16 @@ input[type='range'] {
   white-space: nowrap;
 }
 
+.button {
+  transition: border-color 0.12s, background-color 0.12s, transform 0.08s;
+}
+
 .button:hover {
   border-color: var(--ink-soft);
+}
+
+.button:active {
+  transform: translateY(1px);
 }
 
 .button.primary {
@@ -660,6 +777,7 @@ input[type='range'] {
   border-color: var(--pin);
   background: var(--pin);
   color: #fff;
+  box-shadow: 0 1px 0 rgb(255 255 255 / 0.2) inset, 0 4px 14px -4px rgb(91 61 245 / 0.55);
 }
 
 .button.primary:hover {
@@ -721,9 +839,10 @@ input[type='range'] {
   margin: 0;
   padding: 8px 12px;
   list-style: none;
-  border-radius: 8px;
-  background: rgb(255 255 255 / 0.94);
-  box-shadow: 0 1px 4px rgb(28 27 58 / 0.14);
+  border-radius: 10px;
+  background: rgb(255 255 255 / 0.88);
+  backdrop-filter: blur(8px);
+  box-shadow: 0 0 0 1px rgb(28 27 58 / 0.06), 0 6px 20px -8px rgb(28 27 58 / 0.3);
   font-size: 12.5px;
 }
 
@@ -731,6 +850,10 @@ input[type='range'] {
   display: flex;
   align-items: center;
   gap: 6px;
+}
+
+.legend i {
+  flex: none;
 }
 
 .legend .dot {
@@ -753,6 +876,21 @@ input[type='range'] {
   border-radius: 50%;
   border: 1.5px solid var(--pin);
   background: rgb(91 61 245 / 0.16);
+}
+
+.legend .ring.skipped {
+  border: 1.5px dashed #5a5878;
+  background: rgb(28 27 58 / 0.07);
+}
+
+.maplibregl-ctrl-group:not(:empty) {
+  border-radius: 10px;
+  overflow: hidden;
+  box-shadow: 0 0 0 1px rgb(28 27 58 / 0.06), 0 6px 20px -8px rgb(28 27 58 / 0.3);
+}
+
+.maplibregl-ctrl-top-right .maplibregl-ctrl {
+  margin: 12px 12px 0 0;
 }
 
 .maplibregl-popup-content {

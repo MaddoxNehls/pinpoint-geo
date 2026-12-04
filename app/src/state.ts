@@ -9,6 +9,12 @@ export interface City {
   lon: number
 }
 
+export interface Skip {
+  lat: number
+  lon: number
+  radiusMi: number
+}
+
 export interface Settings {
   /** A preset id, or null once the venue types have been edited by hand. */
   audienceId: string | null
@@ -20,6 +26,8 @@ export interface Settings {
   pinRadiusMi: number
   maxPins: number
   objective: Objective
+  /** Areas ruled out by hand; the planner works around them. */
+  skips: Skip[]
 }
 
 export const MARKET_RADII = [5, 10, 20, 30, 50]
@@ -35,6 +43,7 @@ export const DEFAULTS: Settings = {
   pinRadiusMi: 2,
   maxPins: 12,
   objective: 'lift',
+  skips: [],
 }
 
 export function encodeSettings(s: Settings): string {
@@ -50,6 +59,7 @@ export function encodeSettings(s: Settings): string {
   p.set('pin', String(s.pinRadiusMi))
   p.set('n', String(s.maxPins))
   p.set('by', s.objective)
+  if (s.skips.length) p.set('skip', s.skips.map((k) => `${k.lat.toFixed(5)},${k.lon.toFixed(5)},${k.radiusMi}`).join(';'))
   return p.toString().replace(/%2C/g, ',')
 }
 
@@ -84,6 +94,11 @@ export function decodeSettings(hash: string): Settings {
   const n = Math.round(Number(p.get('n')))
   if (n >= 1 && n <= MAX_PINS) s.maxPins = n
   if (p.get('by') === 'reach' || p.get('by') === 'lift') s.objective = p.get('by') as Objective
+  s.skips = (p.get('skip') ?? '')
+    .split(';')
+    .map((part) => part.split(',').map(Number))
+    .filter((v) => v.length === 3 && v.every(Number.isFinite) && v[2] > 0)
+    .map(([lat, lon, radiusMi]) => ({ lat, lon, radiusMi }))
   // A pin as large as the market is not a plan.
   if (s.pinRadiusMi >= s.radiusMi) s.pinRadiusMi = PIN_RADII[0]
   return s

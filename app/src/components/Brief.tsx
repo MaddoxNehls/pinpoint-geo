@@ -36,6 +36,8 @@ export function Brief({ settings, reference, onChange }: Props) {
         {token('objective', settings.objective === 'lift' ? 'they over-index' : 'venues are densest')}.
       </p>
 
+      {!open && <p className="brief-hint">Select any underlined phrase to change it.</p>}
+
       <div id={editorId} className="editor" hidden={!open}>
         {open === 'audience' && <AudienceEditor settings={settings} reference={reference} onChange={onChange} />}
         {open === 'city' && (

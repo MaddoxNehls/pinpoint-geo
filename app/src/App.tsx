@@ -22,10 +22,13 @@ export default function App() {
   const [zipCount, setZipCount] = useState(20)
   const [selectedPin, setSelectedPin] = useState<number | null>(null)
   const [exporting, setExporting] = useState(false)
+  const [hoveredPin, setHoveredPin] = useState<number | null>(null)
 
   const update = (patch: Partial<Settings>) => {
     setSelectedPin(null)
-    setSettings((s) => ({ ...s, ...patch }))
+    setHoveredPin(null)
+    // Skipped areas belong to a market; a new city starts clean.
+    setSettings((s) => ({ ...s, ...patch, skips: patch.skips ?? (patch.city ? [] : s.skips) }))
   }
 
   useEffect(() => {
@@ -70,7 +73,15 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [tiles.status === 'ready' ? tiles.data : null, city.lat, city.lon, radiusMi, categoryIds, brandIds],
   )
-  const plan = useMemo(() => (market ? planPins(market, { pinRadiusMi, maxPins, objective }) : null), [market, pinRadiusMi, maxPins, objective])
+  const { skips } = settings
+  const plan = useMemo(() => {
+    if (!market) return null
+    const skip = skips.map((s) => {
+      const [x, y] = market.proj.fromLonLat(s.lon, s.lat)
+      return { x, y, radiusMi: s.radiusMi }
+    })
+    return planPins(market, { pinRadiusMi, maxPins, objective, skip })
+  }, [market, pinRadiusMi, maxPins, objective, skips])
   const zipPlan = useMemo(() => (market ? rankZips(market, objective) : null), [market, objective])
   const zipRows = useMemo(() => zipPlan?.rows.slice(0, zipCount) ?? [], [zipPlan, zipCount])
   const zipSet = useMemo(() => new Set(zipRows.map((r) => Number(r.zip))), [zipRows])
@@ -83,7 +94,13 @@ export default function App() {
     <div className="app">
       <aside className="panel">
         <header className="masthead">
-          <h1>Pinpoint</h1>
+          <h1>
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="12" cy="12" r="10" className="mark-ring" />
+              <circle cx="12" cy="12" r="3.2" className="mark-dot" />
+            </svg>
+            Pinpoint
+          </h1>
           <p>Geo-targeting plans from the places an audience actually goes.</p>
         </header>
 
@@ -103,6 +120,9 @@ export default function App() {
           onTab={setTab}
           selectedPin={selectedPin}
           onSelectPin={setSelectedPin}
+          onHoverPin={setHoveredPin}
+          onSkip={(pin) => update({ skips: [...skips, { lat: pin.lat, lon: pin.lon, radiusMi: pin.radiusMi }] })}
+          onRestore={() => update({ skips: [] })}
           error={error}
           onRetry={tiles.retry}
           onExport={() => setExporting(true)}
@@ -142,6 +162,7 @@ export default function App() {
         tab={tab}
         zipSet={zipSet}
         selectedPin={selectedPin}
+        hoveredPin={hoveredPin}
         onSelectPin={(i) => {
           setTab('pins')
           setSelectedPin(i)

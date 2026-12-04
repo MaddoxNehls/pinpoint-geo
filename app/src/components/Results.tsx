@@ -22,6 +22,9 @@ interface Props {
   onTab: (t: Tab) => void
   selectedPin: number | null
   onSelectPin: (i: number | null) => void
+  onHoverPin: (i: number | null) => void
+  onSkip: (pin: Pin) => void
+  onRestore: () => void
   error: string | null
   onRetry: () => void
   onExport: () => void
@@ -46,6 +49,13 @@ export function Results(props: Props) {
     return (
       <section className="results notice" aria-busy="true">
         <p className="loading">Reading every place within {where}…</p>
+        <div className="skeleton" aria-hidden="true">
+          <i style={{ width: '92%' }} />
+          <i style={{ width: '68%' }} />
+          <i style={{ width: '100%', height: 8, marginTop: 14 }} />
+          <i style={{ width: '100%', height: 8 }} />
+          <i style={{ width: '100%', height: 8 }} />
+        </div>
       </section>
     )
   }
@@ -75,6 +85,11 @@ export function Results(props: Props) {
           There are {plural(market.n, 'matching venue')} within {where}, but no {settings.pinRadiusMi}-mile pin holds enough of them to be worth targeting. Try a
           larger pin radius or placing pins where venues are densest.
         </p>
+        {settings.skips.length > 0 && (
+          <button type="button" className="button" onClick={props.onRestore}>
+            Restore {plural(settings.skips.length, 'skipped area')}
+          </button>
+        )}
       </section>
     )
   }
@@ -110,9 +125,17 @@ export function Results(props: Props) {
             </div>
             <ol className="pins">
             {plan.pins.map((pin, i) => (
-              <PinRow key={i} index={i} pin={pin} market={market} plan={plan} reference={props.reference} open={props.selectedPin === i} onToggle={() => props.onSelectPin(props.selectedPin === i ? null : i)} />
+              <PinRow key={i} index={i} pin={pin} market={market} plan={plan} reference={props.reference} open={props.selectedPin === i} onToggle={() => props.onSelectPin(props.selectedPin === i ? null : i)} onHover={props.onHoverPin} onSkip={() => props.onSkip(pin)} />
             ))}
             </ol>
+            {settings.skips.length > 0 && (
+              <p className="skipped">
+                {plural(settings.skips.length, 'area')} skipped; the plan works around {settings.skips.length === 1 ? 'it' : 'them'}.{' '}
+                <button type="button" className="link" onClick={props.onRestore}>
+                  Restore
+                </button>
+              </p>
+            )}
           </>
         ) : (
           <div className="zips">
@@ -225,16 +248,18 @@ interface PinRowProps {
   reference: Reference | undefined
   open: boolean
   onToggle: () => void
+  onHover: (i: number | null) => void
+  onSkip: () => void
 }
 
-function PinRow({ index, pin, market, plan, reference, open, onToggle }: PinRowProps) {
+function PinRow({ index, pin, market, plan, reference, open, onToggle, onHover, onSkip }: PinRowProps) {
   const ref = useRef<HTMLLIElement>(null)
   useEffect(() => {
     if (open) ref.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
   }, [open])
 
   return (
-    <li ref={ref} className={open ? 'open' : undefined}>
+    <li ref={ref} className={open ? 'open' : undefined} onMouseEnter={() => onHover(index)} onMouseLeave={() => onHover(null)}>
       <button type="button" className="pin-row" aria-expanded={open} onClick={onToggle}>
         <span className="badge">{index + 1}</span>
         <span className="pin-main">
@@ -248,12 +273,12 @@ function PinRow({ index, pin, market, plan, reference, open, onToggle }: PinRowP
           {pct(pin.cumulativeShare)}
         </span>
       </button>
-      {open && <PinDetail index={index} pin={pin} market={market} plan={plan} reference={reference} />}
+      {open && <PinDetail index={index} pin={pin} market={market} plan={plan} reference={reference} onSkip={onSkip} />}
     </li>
   )
 }
 
-function PinDetail({ index, pin, market, plan, reference }: Omit<PinRowProps, "open" | "onToggle">) {
+function PinDetail({ index, pin, market, plan, reference, onSkip }: Omit<PinRowProps, "open" | "onToggle" | "onHover">) {
   const [names, setNames] = useState<string[] | null>(null)
 
   const members: number[] = []
@@ -292,6 +317,9 @@ function PinDetail({ index, pin, market, plan, reference }: Omit<PinRowProps, "o
       <p className="coords">
         {pin.lat.toFixed(5)}, {pin.lon.toFixed(5)}, radius {pin.radiusMi} mi
       </p>
+      <button type="button" className="button small" onClick={onSkip} title="Leave this area out; the plan places the pin somewhere else">
+        Skip this area
+      </button>
     </div>
   )
 }

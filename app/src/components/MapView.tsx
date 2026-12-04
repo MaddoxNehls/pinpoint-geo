@@ -24,6 +24,7 @@ interface Props {
   tab: Tab
   zipSet: Set<number>
   selectedPin: number | null
+  hoveredPin: number | null
   onSelectPin: (i: number) => void
 }
 
@@ -31,7 +32,7 @@ type FC = { type: 'FeatureCollection'; features: object[] }
 const fc = (features: object[] = []): FC => ({ type: 'FeatureCollection', features })
 const setData = (map: MapLibre, id: string, data: FC) => (map.getSource(id) as GeoJSONSource | undefined)?.setData(data as never)
 
-export function MapView({ settings, reference, market, plan, tab, zipSet, selectedPin, onSelectPin }: Props) {
+export function MapView({ settings, reference, market, plan, tab, zipSet, selectedPin, hoveredPin, onSelectPin }: Props) {
   const container = useRef<HTMLDivElement>(null)
   const mapRef = useRef<MapLibre | null>(null)
   const [ready, setReady] = useState(false)
@@ -64,15 +65,23 @@ export function MapView({ settings, reference, market, plan, tab, zipSet, select
     map.touchZoomRotate.disableRotation()
 
     map.on('load', () => {
-      for (const id of ['mask', 'market', 'pins', 'labels', 'venues']) map.addSource(id, { type: 'geojson', data: fc() as never })
+      for (const id of ['mask', 'market', 'skips', 'pins', 'labels', 'venues']) map.addSource(id, { type: 'geojson', data: fc() as never })
 
       map.addLayer({ id: 'mask', type: 'fill', source: 'mask', paint: { 'fill-color': '#f1f0f6', 'fill-opacity': 0.72 } })
       map.addLayer({ id: 'market', type: 'line', source: 'market', paint: { 'line-color': '#1c1b3a', 'line-width': 1.25, 'line-dasharray': [3, 3], 'line-opacity': 0.55 } })
+      map.addLayer({ id: 'skips-fill', type: 'fill', source: 'skips', paint: { 'fill-color': '#1c1b3a', 'fill-opacity': 0.07 } })
+      map.addLayer({ id: 'skips-line', type: 'line', source: 'skips', paint: { 'line-color': '#5a5878', 'line-width': 1.2, 'line-dasharray': [2, 2] } })
+      map.addLayer({
+        id: 'pins-halo',
+        type: 'line',
+        source: 'pins',
+        paint: { 'line-color': PIN, 'line-width': ['case', ['get', 'selected'], 12, 6], 'line-opacity': 0.12, 'line-blur': 4 },
+      })
       map.addLayer({
         id: 'pins-fill',
         type: 'fill',
         source: 'pins',
-        paint: { 'fill-color': PIN, 'fill-opacity': ['case', ['get', 'selected'], 0.24, 0.13] },
+        paint: { 'fill-color': PIN, 'fill-opacity': ['case', ['get', 'selected'], 0.26, 0.12] },
       })
       map.addLayer({
         id: 'pins-line',
@@ -173,7 +182,7 @@ export function MapView({ settings, reference, market, plan, tab, zipSet, select
     const map = mapRef.current
     if (!map || !ready) return
     if (!market || !plan) {
-      for (const id of ['pins', 'labels', 'venues']) setData(map, id, fc())
+      setData(map, 'venues', fc())
       return
     }
     const venues: object[] = []
@@ -185,12 +194,35 @@ export function MapView({ settings, reference, market, plan, tab, zipSet, select
     // Covered venues are drawn last so they sit on top of the muted ones.
     venues.sort((a, b) => Number((a as { properties: { on: boolean } }).properties.on) - Number((b as { properties: { on: boolean } }).properties.on))
     setData(map, 'venues', fc(venues))
+  }, [ready, market, plan, tab, zipSet])
 
+  // Pins are redrawn on hover, so they are kept apart from the (much larger) venue layer.
+  const skips = settings.skips
+  useEffect(() => {
+    const map = mapRef.current
+    if (!map || !ready) return
+    if (!market || !plan) {
+      for (const id of ['pins', 'labels', 'skips']) setData(map, id, fc())
+      return
+    }
     const showPins = tab === 'pins'
+    const lit = (i: number) => i === selectedPin || i === hoveredPin
+    setData(
+      map,
+      'skips',
+      fc(
+        showPins
+          ? skips.map((s) => {
+              const [x, y] = market.proj.fromLonLat(s.lon, s.lat)
+              return { type: 'Feature', properties: {}, geometry: { type: 'Polygon', coordinates: [circleRing(market.proj, x, y, s.radiusMi)] } }
+            })
+          : [],
+      ),
+    )
     setData(
       map,
       'pins',
-      fc(showPins ? plan.pins.map((p, i) => ({ type: 'Feature', properties: { pin: i, selected: i === selectedPin }, geometry: { type: 'Polygon', coordinates: [circleRing(market.proj, p.x, p.y, p.radiusMi)] } })) : []),
+      fc(showPins ? plan.pins.map((p, i) => ({ type: 'Feature', properties: { pin: i, selected: lit(i) }, geometry: { type: 'Polygon', coordinates: [circleRing(market.proj, p.x, p.y, p.radiusMi)] } })) : []),
     )
     setData(
       map,
@@ -199,12 +231,12 @@ export function MapView({ settings, reference, market, plan, tab, zipSet, select
         showPins
           ? plan.pins.map((p, i) => {
               const top = market.proj.toLonLat(p.x, p.y + p.radiusMi)
-              return { type: 'Feature', properties: { pin: i, label: String(i + 1), selected: i === selectedPin }, geometry: { type: 'Point', coordinates: [top.lon, top.lat] } }
+              return { type: 'Feature', properties: { pin: i, label: String(i + 1), selected: lit(i) }, geometry: { type: 'Point', coordinates: [top.lon, top.lat] } }
             })
           : [],
       ),
     )
-  }, [ready, market, plan, tab, zipSet, selectedPin])
+  }, [ready, market, plan, tab, selectedPin, hoveredPin, skips])
 
   useEffect(() => {
     const map = mapRef.current
@@ -230,6 +262,11 @@ export function MapView({ settings, reference, market, plan, tab, zipSet, select
         {tab === 'pins' && (
           <li>
             <i className="ring" /> Radius pin, ranked
+          </li>
+        )}
+        {tab === 'pins' && settings.skips.length > 0 && (
+          <li>
+            <i className="ring skipped" /> Skipped area
           </li>
         )}
       </ul>
