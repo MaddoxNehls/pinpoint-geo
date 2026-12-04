@@ -1,0 +1,9 @@
+node_modules/
+dist/
+pipeline/data/
+pipeline/.venv/
+.vercel/
+.playwright-mcp/
+*.log
+.env*
+app/public/data/

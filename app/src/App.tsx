@@ -1,0 +1,141 @@
+import { useEffect, useMemo, useState } from 'react'
+import { Brief } from './components/Brief'
+import { ExportDialog } from './components/ExportDialog'
+import { MapView } from './components/MapView'
+import { Results } from './components/Results'
+import { useMarketTiles, useReference } from './hooks/useData'
+import { AUDIENCES } from './lib/audiences'
+import { buildMarket } from './lib/market'
+import { planPins } from './lib/plan'
+import { rankZips } from './lib/zips'
+import { decodeSettings, encodeSettings, type Settings } from './state'
+
+export type Tab = 'pins' | 'zips'
+
+export default function App() {
+  const [settings, setSettings] = useState<Settings>(() => decodeSettings(window.location.hash))
+  const [tab, setTab] = useState<Tab>('pins')
+  const [zipCount, setZipCount] = useState(20)
+  const [selectedPin, setSelectedPin] = useState<number | null>(null)
+  const [exporting, setExporting] = useState(false)
+
+  const update = (patch: Partial<Settings>) => {
+    setSelectedPin(null)
+    setSettings((s) => ({ ...s, ...patch }))
+  }
+
+  useEffect(() => {
+    window.history.replaceState(null, '', `#${encodeSettings(settings)}`)
+  }, [settings])
+
+  // A plan link pasted into an already-open tab changes only the hash.
+  useEffect(() => {
+    const onHash = () => {
+      setSelectedPin(null)
+      setSettings(decodeSettings(window.location.hash))
+    }
+    window.addEventListener('hashchange', onHash)
+    return () => window.removeEventListener('hashchange', onHash)
+  }, [])
+
+  const reference = useReference()
+  const ref = reference.status === 'ready' ? reference.data : undefined
+  const tiles = useMarketTiles(ref?.manifest, settings.city, settings.radiusMi)
+
+  const categoryIds = useMemo(() => {
+    const ids = new Set<number>()
+    for (const key of settings.categories) {
+      const c = ref?.byKey.get(key)
+      if (c) ids.add(c.id)
+    }
+    return ids
+  }, [ref, settings.categories])
+
+  const { city, radiusMi, pinRadiusMi, maxPins, objective } = settings
+  const market = useMemo(
+    () => (tiles.status === 'ready' ? buildMarket(tiles.data, { lat: city.lat, lon: city.lon }, radiusMi, categoryIds) : null),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [tiles.status === 'ready' ? tiles.data : null, city.lat, city.lon, radiusMi, categoryIds],
+  )
+  const plan = useMemo(() => (market ? planPins(market, { pinRadiusMi, maxPins, objective }) : null), [market, pinRadiusMi, maxPins, objective])
+  const zipPlan = useMemo(() => (market ? rankZips(market, objective) : null), [market, objective])
+  const zipRows = useMemo(() => zipPlan?.rows.slice(0, zipCount) ?? [], [zipPlan, zipCount])
+  const zipSet = useMemo(() => new Set(zipRows.map((r) => Number(r.zip))), [zipRows])
+
+  const noun = AUDIENCES.find((a) => a.id === settings.audienceId)?.noun ?? 'matching venues'
+  const error = reference.status === 'error' ? reference.message : tiles.status === 'error' ? tiles.message : null
+
+  return (
+    <div className="app">
+      <aside className="panel">
+        <header className="masthead">
+          <h1>Pinpoint</h1>
+          <p>Geo-targeting plans from the places an audience actually goes.</p>
+        </header>
+
+        <Brief settings={settings} reference={ref} onChange={update} />
+
+        <Results
+          settings={settings}
+          noun={noun}
+          reference={ref}
+          market={market}
+          plan={plan}
+          zipPlan={zipPlan}
+          zipRows={zipRows}
+          zipCount={zipCount}
+          onZipCount={setZipCount}
+          tab={tab}
+          onTab={setTab}
+          selectedPin={selectedPin}
+          onSelectPin={setSelectedPin}
+          error={error}
+          onRetry={tiles.retry}
+          onExport={() => setExporting(true)}
+        />
+
+        <footer className="colophon">
+          <details>
+            <summary>How this works, and what it can't tell you</summary>
+            <p>
+              Pinpoint reads every place in the market from Overture Maps and keeps the ones matching your venue types. It then places pins one at a time, each
+              where it adds the most venues no earlier pin covers, so the list is ranked and you can cut it at any length.
+            </p>
+            <p>
+              Ranking by over-index compares an area's venues with what its overall business density predicts. That is the difference between a neighbourhood
+              that is full of pet businesses and one that is simply full of businesses.
+            </p>
+            <p>
+              Venues are a proxy for where an audience spends time. They are not a headcount: Overture has no population data, so this shows where to aim, not
+              how many people you'll reach. Check estimated audience size in the ad platform after you import.
+            </p>
+          </details>
+          {ref && (
+            <p>
+              Places © <a href="https://overturemaps.org" target="_blank" rel="noreferrer">Overture Maps Foundation</a>, release {ref.manifest.release}.{' '}
+              {(ref.manifest.places / 1e6).toFixed(1)}M US places with confidence of {ref.manifest.minConfidence} or higher; permanently closed places removed.
+            </p>
+          )}
+        </footer>
+      </aside>
+
+      <MapView
+        settings={settings}
+        reference={ref}
+        market={market}
+        plan={plan}
+        tab={tab}
+        zipSet={zipSet}
+        selectedPin={selectedPin}
+        onSelectPin={(i) => {
+          setTab('pins')
+          setSelectedPin(i)
+        }}
+      />
+
+      {exporting && market && plan && (
+        <ExportDialog settings={settings} market={market} plan={plan} zipRows={zipRows} initialTab={tab} onClose={() => setExporting(false)} />
+      )}
+    </div>
+  )
+}

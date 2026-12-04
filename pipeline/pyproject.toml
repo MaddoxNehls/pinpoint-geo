@@ -1,0 +1,6 @@
+[project]
+name = "pinpoint-pipeline"
+version = "0.1.0"
+description = "Extracts Overture Maps places + divisions into the static tiles Pinpoint serves."
+requires-python = ">=3.11"
+dependencies = ["duckdb>=1.1", "numpy>=2.0"]

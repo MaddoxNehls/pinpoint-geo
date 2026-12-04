@@ -1,0 +1,23 @@
+import { describe, expect, it } from 'vitest'
+import { decodeSettings, DEFAULTS, encodeSettings, type Settings } from './state'
+
+describe('settings in the URL', () => {
+  it('round-trips a preset plan', () => {
+    const s: Settings = { ...DEFAULTS, audienceId: 'fitness', categories: decodeSettings('a=fitness').categories, city: { name: 'St. Louis', st: 'MO', lat: 38.6273, lon: -90.1979 }, radiusMi: 30, pinRadiusMi: 3, maxPins: 25, objective: 'reach' }
+    expect(decodeSettings('#' + encodeSettings(s))).toEqual(s)
+  })
+
+  it('round-trips a custom audience', () => {
+    const s: Settings = { ...DEFAULTS, audienceId: null, categories: ['brewery', 'bike_store'] }
+    expect(decodeSettings(encodeSettings(s))).toEqual(s)
+  })
+
+  it('falls back to defaults for anything malformed', () => {
+    expect(decodeSettings('')).toEqual(DEFAULTS)
+    expect(decodeSettings('#a=nope&ll=abc&r=7&pin=99&n=5000&by=magic')).toEqual(DEFAULTS)
+  })
+
+  it('never lets the pin be as large as the market', () => {
+    expect(decodeSettings('r=5&pin=5').pinRadiusMi).toBe(1)
+  })
+})
