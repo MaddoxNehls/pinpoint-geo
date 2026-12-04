@@ -199,17 +199,25 @@ interface HeadlineProps {
 
 function Headline({ subject, singular, noun, coverage, placeShare, areaShare, market, settings, showReachWarning }: HeadlineProps) {
   const lifted = coverage > placeShare * 1.15
+  const concentration = placeShare > 0 ? coverage / placeShare : 0
   return (
     <div className="headline">
-      <h2>
-        {subject} {singular ? 'holds' : 'hold'} {pct(coverage)} of the {noun}
-        {lifted ? ` but only ${pct(placeShare)} of all businesses.` : `, and ${pct(placeShare)} of all businesses.`}
+      <h2 className="visually-hidden">
+        {subject} {singular ? 'holds' : 'hold'} {pct(coverage)} of the {noun} and {pct(placeShare)} of all businesses.
       </h2>
-      <dl className="bars">
-        <Bar label={`Share of the market's ${int(market.n)} ${noun}`} share={coverage} kind="venue" />
-        <Bar label={`Share of its ${int(market.baseTotal)} businesses and places`} share={placeShare} kind="base" />
-        {areaShare !== undefined && <Bar label={`Share of the land within ${settings.radiusMi} mi of ${settings.city.name}`} share={areaShare} kind="base" />}
-      </dl>
+      <p className="lead" aria-hidden="true">
+        {subject} {singular ? 'holds' : 'hold'}
+      </p>
+      <div className="stats" aria-hidden="true">
+        <Stat kind="venue" share={coverage} label={`of the market's ${int(market.n)} ${noun}`} />
+        <Stat kind="base" share={placeShare} label={`of its ${int(market.baseTotal)} businesses and places`} />
+      </div>
+      <p className="verdict">
+        {lifted && <strong>{times(concentration)} the concentration of the market as a whole</strong>}
+        {lifted && areaShare !== undefined && ', '}
+        {areaShare !== undefined && `on ${pct(areaShare)} of the land within ${settings.radiusMi} mi of ${settings.city.name}`}
+        {(lifted || areaShare !== undefined) && '.'}
+      </p>
       {!lifted && showReachWarning && (
         <p className="hint">This is no more selective than the market as a whole: it follows general business density. Placing pins where the audience over-indexes fixes that.</p>
       )}
@@ -217,16 +225,14 @@ function Headline({ subject, singular, noun, coverage, placeShare, areaShare, ma
   )
 }
 
-function Bar({ label, share, kind }: { label: string; share: number; kind: 'venue' | 'base' }) {
+function Stat({ kind, share, label }: { kind: 'venue' | 'base'; share: number; label: string }) {
   return (
-    <div className={`bar ${kind}`}>
-      <dt>{label}</dt>
-      <dd>
-        <span className="track">
-          <span className="fill" style={{ width: `${Math.max(0.5, share * 100)}%` }} />
-        </span>
-        <span className="value">{pct(share)}</span>
-      </dd>
+    <div className={`stat ${kind}`}>
+      <strong>{pct(share)}</strong>
+      <span className="track">
+        <span className="fill" style={{ width: `${Math.max(1, share * 100)}%` }} />
+      </span>
+      <span className="stat-label">{label}</span>
     </div>
   )
 }

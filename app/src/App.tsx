@@ -3,6 +3,7 @@ import { Brief } from './components/Brief'
 import { ExportDialog } from './components/ExportDialog'
 import { Results } from './components/Results'
 import { useMarketTiles, useReference } from './hooks/useData'
+import { useTheme } from './hooks/useTheme'
 import { AUDIENCES } from './lib/audiences'
 import { buildMarket } from './lib/market'
 import { planPins } from './lib/plan'
@@ -23,6 +24,7 @@ export default function App() {
   const [selectedPin, setSelectedPin] = useState<number | null>(null)
   const [exporting, setExporting] = useState(false)
   const [hoveredPin, setHoveredPin] = useState<number | null>(null)
+  const [theme, toggleTheme] = useTheme()
 
   const update = (patch: Partial<Settings>) => {
     setSelectedPin(null)
@@ -102,6 +104,18 @@ export default function App() {
             Pinpoint
           </h1>
           <p>Geo-targeting plans from the places an audience actually goes.</p>
+          <button type="button" className="theme-toggle" onClick={toggleTheme} aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'} title={theme === 'dark' ? 'Light mode' : 'Dark mode'}>
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              {theme === 'dark' ? (
+                <g fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
+                  <circle cx="12" cy="12" r="4.2" />
+                  <path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6" />
+                </g>
+              ) : (
+                <path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" />
+              )}
+            </svg>
+          </button>
         </header>
 
         <Brief settings={settings} reference={ref} onChange={update} />
@@ -155,6 +169,7 @@ export default function App() {
 
       <Suspense fallback={<div className="map-wrap" />}>
       <MapView
+        theme={theme}
         settings={settings}
         reference={ref}
         market={market}

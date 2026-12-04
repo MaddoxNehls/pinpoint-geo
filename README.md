@@ -27,6 +27,7 @@ The controls are one sentence. Click any underlined phrase to change it:
 - **Skip an area**: if a pin lands somewhere you don't serve, skip it. The planner leaves that area alone and spends the pin on the next best place.
 - **Export**: Google Ads Editor CSV, Meta Marketing API targeting JSON, a ZIP list for Meta, Google and TikTok, plus plain CSV and GeoJSON.
 - **Share**: the URL holds the whole plan.
+- **Dark or light**: dark by default; the toggle in the corner switches the interface and the basemap together.
 
 ## The decision that matters most: over-index, not density
 
