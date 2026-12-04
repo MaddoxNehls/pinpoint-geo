@@ -129,7 +129,7 @@ export function Results(props: Props) {
             ))}
             </ol>
             {settings.skips.length > 0 && (
-              <p className="skipped">
+              <p className="skip-note">
                 {plural(settings.skips.length, 'area')} skipped; the plan works around {settings.skips.length === 1 ? 'it' : 'them'}.{' '}
                 <button type="button" className="link" onClick={props.onRestore}>
                   Restore

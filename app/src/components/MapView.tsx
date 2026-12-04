@@ -22,15 +22,19 @@ const THEMES = {
     muted: '#9b9b9b',
     veil: '#f3f3f1',
     veilOpacity: 0.72,
+    selectedLine: '#111111',
+    selectedFill: 0.34,
   },
   dark: {
     style: 'https://tiles.openfreemap.org/styles/dark',
     ink: '#f2f2ee',
     onInk: '#141414',
     venue: '#ff5a2e',
-    muted: '#6b6b6b',
+    muted: '#8c8c87',
     veil: '#000000',
     veilOpacity: 0.5,
+    selectedLine: '#ffe14d',
+    selectedFill: 0.1,
   },
 } as const
 
@@ -65,6 +69,31 @@ function viewPadding(extra: number) {
   return { top: extra, right: extra, bottom: extra, left: extra + (floating ? panel.offsetWidth + 16 : 0) }
 }
 
+/**
+ * The stock dark basemap is too dark to navigate by: labels and minor roads sit within a few
+ * percent of the background. Lift labels to a soft light grey with a dark halo and give roads
+ * enough contrast to follow, while keeping everything quieter than the plan drawn on top.
+ */
+const DARK_ROADS: Record<string, string> = {
+  highway_path: '#262625',
+  highway_minor: '#2e2e2c',
+  highway_major_casing: '#4c4c49',
+  highway_major_subtle: '#3a3a38',
+  highway_motorway_casing: '#5a5a56',
+}
+
+function tuneDarkBasemap(map: MapLibre) {
+  for (const layer of map.getStyle().layers) {
+    if (layer.type !== 'symbol' || !layer.layout?.['text-field']) continue
+    map.setPaintProperty(layer.id, 'text-color', '#c4c4bd')
+    map.setPaintProperty(layer.id, 'text-halo-color', '#0c0c0c')
+    map.setPaintProperty(layer.id, 'text-halo-width', 1.4)
+  }
+  for (const [id, color] of Object.entries(DARK_ROADS)) {
+    if (map.getLayer(id)) map.setPaintProperty(id, 'line-color', color)
+  }
+}
+
 /** Everything Pinpoint draws on top of the basemap. Runs again whenever the basemap style is swapped. */
 function addPlanLayers(map: MapLibre, theme: Theme) {
   const c = THEMES[theme]
@@ -78,9 +107,9 @@ function addPlanLayers(map: MapLibre, theme: Theme) {
     id: 'pins-fill',
     type: 'fill',
     source: 'pins',
-    paint: { 'fill-color': ['case', ['get', 'selected'], MARK, c.ink], 'fill-opacity': ['case', ['get', 'selected'], 0.38, 0.06] },
+    paint: { 'fill-color': ['case', ['get', 'selected'], MARK, c.ink], 'fill-opacity': ['case', ['get', 'selected'], c.selectedFill, 0.06] },
   })
-  map.addLayer({ id: 'pins-line', type: 'line', source: 'pins', paint: { 'line-color': c.ink, 'line-width': ['case', ['get', 'selected'], 2.5, 1.5] } })
+  map.addLayer({ id: 'pins-line', type: 'line', source: 'pins', paint: { 'line-color': ['case', ['get', 'selected'], c.selectedLine, c.ink], 'line-width': ['case', ['get', 'selected'], 2.5, 1.5] } })
   map.addLayer({
     id: 'venues',
     type: 'circle',
@@ -142,6 +171,7 @@ export function MapView({ theme, settings, reference, market, plan, tab, zipSet,
     map.touchZoomRotate.disableRotation()
 
     map.on('style.load', () => {
+      if (latest.current.theme === 'dark') tuneDarkBasemap(map)
       addPlanLayers(map, latest.current.theme)
       setReady(true)
     })
