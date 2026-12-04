@@ -2,7 +2,7 @@
 
 **Pinpoint turns an audience into a geo-targeting plan: the fewest radius pins (or ZIP codes) that capture where that audience actually goes, ready to import into an ad platform.**
 
-Live: _DEPLOY_URL_
+Live: **https://maddoxnehls.github.io/pinpoint-geo/**
 
 ![Pinpoint planning pins for pet owners around Denver](docs/screenshot.png)
 
@@ -100,6 +100,8 @@ npm run dev
 npm test          # 26 tests; 4 of them run the real tiles end to end when the data is built
 npm run build     # static site in app/dist
 ```
+
+To deploy, `./deploy.sh <git remote url>` builds the site and pushes `app/dist` to that repository's `gh-pages` branch. Any static host works; the build uses relative URLs.
 
 ## Layout
 

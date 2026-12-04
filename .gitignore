@@ -7,3 +7,5 @@ pipeline/.venv/
 *.log
 .env*
 app/public/data/
+tasks/
+*.zip
