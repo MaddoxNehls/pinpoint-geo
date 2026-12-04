@@ -4,9 +4,9 @@ export type Theme = 'dark' | 'light'
 
 const KEY = 'pinpoint-theme'
 
-/** Dark unless the visitor has chosen light. index.html applies the stored choice before first paint. */
+/** Light unless the visitor has chosen dark. index.html applies the stored choice before first paint. */
 export function useTheme(): [Theme, () => void] {
-  const [theme, setTheme] = useState<Theme>(() => (document.documentElement.dataset.theme === 'light' ? 'light' : 'dark'))
+  const [theme, setTheme] = useState<Theme>(() => (document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light'))
   useEffect(() => {
     document.documentElement.dataset.theme = theme
     try {

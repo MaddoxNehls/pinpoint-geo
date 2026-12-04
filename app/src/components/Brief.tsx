@@ -1,5 +1,5 @@
 /**
- * The plan's inputs, written as one sentence. Each underlined phrase opens its
+ * The plan's inputs, written as one sentence. Each highlighted phrase opens its
  * editor directly below, so the whole brief stays readable while you change it.
  */
 import { useId, useMemo, useState, type ReactNode } from 'react'
@@ -36,7 +36,7 @@ export function Brief({ settings, reference, onChange }: Props) {
         {token('objective', settings.objective === 'lift' ? 'they over-index' : 'venues are densest')}.
       </p>
 
-      {!open && <p className="brief-hint">Select any underlined phrase to change it.</p>}
+      {!open && <p className="brief-hint">Select any highlighted phrase to change it.</p>}
 
       <div id={editorId} className="editor" hidden={!open}>
         {open === 'audience' && <AudienceEditor settings={settings} reference={reference} onChange={onChange} />}
@@ -163,7 +163,7 @@ function AudienceEditor({ settings, reference, onChange }: Props) {
 
       <label className="search">
         <span className="visually-hidden">Add a venue type or brand</span>
-        <input type="search" placeholder="Add a venue type or a brand, e.g. yoga studio, Petco" value={query} onChange={(e) => setQuery(e.target.value)} />
+        <input type="search" placeholder="Add a venue type or brand, e.g. Petco" value={query} onChange={(e) => setQuery(e.target.value)} />
       </label>
       {query.trim() && (
         <ul className="options">

@@ -14,31 +14,28 @@ setWorkerUrl(workerUrl)
 
 /** Basemap and overlay colours per theme. The overlay colours mirror the CSS variables. */
 const THEMES = {
-  dark: {
-    style: 'https://tiles.openfreemap.org/styles/dark',
-    pin: '#9d8cff',
-    pinFill: 0.16,
-    venue: '#ff9447',
-    muted: '#6f6c8f',
-    veil: '#05040f',
-    veilOpacity: 0.62,
-    outline: '#ffffff',
-    stroke: '#0b0a1a',
-    glow: 0.4,
-  },
   light: {
     style: 'https://tiles.openfreemap.org/styles/positron',
-    pin: '#5b3df5',
-    pinFill: 0.12,
-    venue: '#f26b1d',
-    muted: '#a7a3b8',
-    veil: '#f1f0f6',
+    ink: '#111111',
+    onInk: '#ffffff',
+    venue: '#ff4a1c',
+    muted: '#9b9b9b',
+    veil: '#f3f3f1',
     veilOpacity: 0.72,
-    outline: '#1c1b3a',
-    stroke: '#ffffff',
-    glow: 0,
+  },
+  dark: {
+    style: 'https://tiles.openfreemap.org/styles/dark',
+    ink: '#f2f2ee',
+    onInk: '#141414',
+    venue: '#ff5a2e',
+    muted: '#6b6b6b',
+    veil: '#000000',
+    veilOpacity: 0.5,
   },
 } as const
+
+/** The highlighter colour that marks whatever is selected, in the panel and on the map. */
+const MARK = '#ffe14d'
 
 const SOURCES = ['mask', 'market', 'skips', 'pins', 'labels', 'venues'] as const
 const CLICKABLE = ['venues', 'labels-badge', 'pins-fill']
@@ -74,24 +71,16 @@ function addPlanLayers(map: MapLibre, theme: Theme) {
   for (const id of SOURCES) map.addSource(id, { type: 'geojson', data: fc() as never })
 
   map.addLayer({ id: 'mask', type: 'fill', source: 'mask', paint: { 'fill-color': c.veil, 'fill-opacity': c.veilOpacity } })
-  map.addLayer({ id: 'market', type: 'line', source: 'market', paint: { 'line-color': c.outline, 'line-width': 1.25, 'line-dasharray': [3, 3], 'line-opacity': 0.5 } })
-  map.addLayer({ id: 'skips-fill', type: 'fill', source: 'skips', paint: { 'fill-color': c.outline, 'fill-opacity': 0.07 } })
-  map.addLayer({ id: 'skips-line', type: 'line', source: 'skips', paint: { 'line-color': c.outline, 'line-opacity': 0.5, 'line-width': 1.2, 'line-dasharray': [2, 2] } })
+  map.addLayer({ id: 'market', type: 'line', source: 'market', paint: { 'line-color': c.ink, 'line-width': 1, 'line-dasharray': [3, 3], 'line-opacity': 0.55 } })
+  map.addLayer({ id: 'skips-fill', type: 'fill', source: 'skips', paint: { 'fill-color': c.ink, 'fill-opacity': 0.08 } })
+  map.addLayer({ id: 'skips-line', type: 'line', source: 'skips', paint: { 'line-color': c.ink, 'line-opacity': 0.5, 'line-width': 1, 'line-dasharray': [2, 2] } })
   map.addLayer({
-    id: 'pins-halo',
-    type: 'line',
+    id: 'pins-fill',
+    type: 'fill',
     source: 'pins',
-    paint: { 'line-color': c.pin, 'line-width': ['case', ['get', 'selected'], 14, 7], 'line-opacity': 0.16, 'line-blur': 5 },
+    paint: { 'fill-color': ['case', ['get', 'selected'], MARK, c.ink], 'fill-opacity': ['case', ['get', 'selected'], 0.38, 0.06] },
   })
-  map.addLayer({ id: 'pins-fill', type: 'fill', source: 'pins', paint: { 'fill-color': c.pin, 'fill-opacity': ['case', ['get', 'selected'], c.pinFill * 2.2, c.pinFill] } })
-  map.addLayer({ id: 'pins-line', type: 'line', source: 'pins', paint: { 'line-color': c.pin, 'line-width': ['case', ['get', 'selected'], 3, 1.5] } })
-  map.addLayer({
-    id: 'venues-glow',
-    type: 'circle',
-    source: 'venues',
-    filter: ['get', 'on'],
-    paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 8, 5, 13, 14], 'circle-color': c.venue, 'circle-blur': 1, 'circle-opacity': c.glow },
-  })
+  map.addLayer({ id: 'pins-line', type: 'line', source: 'pins', paint: { 'line-color': c.ink, 'line-width': ['case', ['get', 'selected'], 2.5, 1.5] } })
   map.addLayer({
     id: 'venues',
     type: 'circle',
@@ -99,8 +88,8 @@ function addPlanLayers(map: MapLibre, theme: Theme) {
     paint: {
       'circle-radius': ['interpolate', ['linear'], ['zoom'], 8, ['case', ['get', 'on'], 2.2, 1.4], 13, ['case', ['get', 'on'], 5.5, 4]],
       'circle-color': ['case', ['get', 'on'], c.venue, c.muted],
-      'circle-opacity': ['case', ['get', 'on'], 0.95, 0.7],
-      'circle-stroke-color': c.stroke,
+      'circle-opacity': ['case', ['get', 'on'], 1, 0.65],
+      'circle-stroke-color': c.onInk,
       'circle-stroke-width': ['interpolate', ['linear'], ['zoom'], 9, 0, 12, 1],
     },
   })
@@ -108,14 +97,14 @@ function addPlanLayers(map: MapLibre, theme: Theme) {
     id: 'labels-badge',
     type: 'circle',
     source: 'labels',
-    paint: { 'circle-radius': 10, 'circle-color': ['case', ['get', 'selected'], c.venue, c.pin], 'circle-stroke-color': c.stroke, 'circle-stroke-width': 1.5 },
+    paint: { 'circle-radius': 10, 'circle-color': ['case', ['get', 'selected'], MARK, c.ink], 'circle-stroke-color': ['case', ['get', 'selected'], '#111111', c.onInk], 'circle-stroke-width': 1.5 },
   })
   map.addLayer({
     id: 'labels-text',
     type: 'symbol',
     source: 'labels',
     layout: { 'text-field': ['get', 'label'], 'text-font': ['Noto Sans Bold'], 'text-size': 11, 'text-allow-overlap': true, 'text-ignore-placement': true },
-    paint: { 'text-color': theme === 'dark' ? '#0b0a1a' : '#ffffff' },
+    paint: { 'text-color': ['case', ['get', 'selected'], '#111111', c.onInk] },
   })
 }
 

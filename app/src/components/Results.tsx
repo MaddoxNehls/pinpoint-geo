@@ -202,20 +202,18 @@ function Headline({ subject, singular, noun, coverage, placeShare, areaShare, ma
   const concentration = placeShare > 0 ? coverage / placeShare : 0
   return (
     <div className="headline">
-      <h2 className="visually-hidden">
-        {subject} {singular ? 'holds' : 'hold'} {pct(coverage)} of the {noun} and {pct(placeShare)} of all businesses.
+      <h2>
+        {subject} {singular ? 'holds' : 'hold'} {pct(coverage)} of the {noun}
+        {lifted ? ` but only ${pct(placeShare)} of all businesses.` : `, and ${pct(placeShare)} of all businesses.`}
       </h2>
-      <p className="lead" aria-hidden="true">
-        {subject} {singular ? 'holds' : 'hold'}
-      </p>
-      <div className="stats" aria-hidden="true">
-        <Stat kind="venue" share={coverage} label={`of the market's ${int(market.n)} ${noun}`} />
-        <Stat kind="base" share={placeShare} label={`of its ${int(market.baseTotal)} businesses and places`} />
-      </div>
+      <dl className="bars">
+        <Bar label={`Share of the market's ${int(market.n)} ${noun}`} share={coverage} kind="venue" />
+        <Bar label={`Share of its ${int(market.baseTotal)} businesses and places`} share={placeShare} kind="base" />
+      </dl>
       <p className="verdict">
-        {lifted && <strong>{times(concentration)} the concentration of the market as a whole</strong>}
+        {lifted && `That is ${times(concentration)} the concentration of the market as a whole`}
         {lifted && areaShare !== undefined && ', '}
-        {areaShare !== undefined && `on ${pct(areaShare)} of the land within ${settings.radiusMi} mi of ${settings.city.name}`}
+        {areaShare !== undefined && `${lifted ? 'on' : 'On'} ${pct(areaShare)} of the land within ${settings.radiusMi} mi of ${settings.city.name}`}
         {(lifted || areaShare !== undefined) && '.'}
       </p>
       {!lifted && showReachWarning && (
@@ -225,14 +223,16 @@ function Headline({ subject, singular, noun, coverage, placeShare, areaShare, ma
   )
 }
 
-function Stat({ kind, share, label }: { kind: 'venue' | 'base'; share: number; label: string }) {
+function Bar({ label, share, kind }: { label: string; share: number; kind: 'venue' | 'base' }) {
   return (
-    <div className={`stat ${kind}`}>
-      <strong>{pct(share)}</strong>
-      <span className="track">
-        <span className="fill" style={{ width: `${Math.max(1, share * 100)}%` }} />
-      </span>
-      <span className="stat-label">{label}</span>
+    <div className={`bar ${kind}`}>
+      <dt>{label}</dt>
+      <dd>
+        <span className="track">
+          <span className="fill" style={{ width: `${Math.max(0.5, share * 100)}%` }} />
+        </span>
+        <span className="value">{pct(share)}</span>
+      </dd>
     </div>
   )
 }

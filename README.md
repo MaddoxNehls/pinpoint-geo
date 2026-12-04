@@ -16,7 +16,7 @@ I chose it because Valid buys media for brands whose customers show up in the ph
 
 ## Using it
 
-The controls are one sentence. Click any underlined phrase to change it:
+The controls are one sentence. Click any highlighted phrase to change it:
 
 > Reach **dog and pet owners** within **20 miles** of **Denver, CO** using up to **12 pins** of **2 mi radius**, placed where **they over-index**.
 
@@ -27,7 +27,7 @@ The controls are one sentence. Click any underlined phrase to change it:
 - **Skip an area**: if a pin lands somewhere you don't serve, skip it. The planner leaves that area alone and spends the pin on the next best place.
 - **Export**: Google Ads Editor CSV, Meta Marketing API targeting JSON, a ZIP list for Meta, Google and TikTok, plus plain CSV and GeoJSON.
 - **Share**: the URL holds the whole plan.
-- **Dark or light**: dark by default; the toggle in the corner switches the interface and the basemap together.
+- **Light or dark**: the toggle in the corner switches the interface and the basemap together.
 
 ## The decision that matters most: over-index, not density
 
